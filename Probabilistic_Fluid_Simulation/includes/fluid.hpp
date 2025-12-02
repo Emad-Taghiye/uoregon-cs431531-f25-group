@@ -96,6 +96,15 @@ __global__ void subtractPressureGradient(float *vp, float *vp_out, float dt, int
 void subtractPressureGradient(vp_field *vp, vp_field *vp_out, float dt);
 #endif // USE_CUDA
 
+
+
+#ifndef USE_CUDA
+void vorticityConfinement(vp_field *vp, vp_field *tmp, float eps);
+#else
+__global__ void vorticityConfinementKernel(float *vp, float *vp_out,
+                                           float eps, int w, int h, int d);
+#endif
+
 /*
  * Simulate the current fluid domain for a single
  * timestep and output the results.

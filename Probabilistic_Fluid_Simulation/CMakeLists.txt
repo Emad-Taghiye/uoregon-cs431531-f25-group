@@ -52,6 +52,30 @@ target_link_libraries(${EXECUTABLE_NAME_CPU}
     Boost::filesystem
 )
 
+#   Vorticity Confinement Unit Test
+add_executable(test_vorticity
+    src/test/test_vorticity.cpp
+    src/fluid.cpp
+)
+
+target_include_directories(test_vorticity PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/includes"
+)
+
+target_link_libraries(test_vorticity
+    ${PNG_LIBRARY}
+    ${MATH_LIBRARY}
+    Boost::filesystem
+)
+add_executable(test_simulate_dot
+    src/test/test_simulate_dot.cpp
+    src/fluid.cpp
+)
+
+target_include_directories(test_simulate_dot PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/includes"
+)
+
 # GPU Targets
 if(USE_CUDA)
     enable_language("CUDA")

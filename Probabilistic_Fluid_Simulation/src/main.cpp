@@ -167,16 +167,28 @@ int main(int argc, char *argv[]){
     d_vtmp.z = NUM_CHANNELS;*/
 #endif // USE_CUDA
 
-    // Rescale velocity data to be within the range
-    for (int x=0; x<vp.x; x++){
-        for (int y=0; y<vp.y; y++){
-            for (int z=0; z<vp.z; z++){
-                int idx = x*vp.y*vp.z+y*vp.z+z;
-                float v = vp.data[idx];
-                vp.data[idx] = (v*VP_RANGE) - VP_RANGE/2.0;
-            }
-        }
-    }
+    // Normalize velocity image: map [0,255] → [-1,1]
+    // Normalize velocity image: map [0,255] → [-1,1] with 128 = 0
+    for (int i = 0; i < vp.x * vp.y; i++) {
+
+    float r = vp.data[i*4 + 0];   // already in [0,1]
+    float g = vp.data[i*4 + 1];
+
+    // Convert from [0,1] -> [-1,+1]
+    float vx = r * 2.0f - 1.0f;
+    float vy = g * 2.0f - 1.0f;
+
+    // scale it down a bit
+    float scale = 0.1f;   // good default
+    vx *= scale;
+    vy *= scale;
+
+    vp.data[i*4 + 0] = vx;
+    vp.data[i*4 + 1] = vy;
+
+    vp.data[i*4 + 2] = 0.0f; // pressure
+    vp.data[i*4 + 3] = 0.0f; // divergence
+}
 
     // Calculate buffer sizes
     size_t input_bytes = sizeof(float)*input_image.height*input_image.width*NUM_CHANNELS;
@@ -185,14 +197,7 @@ int main(int argc, char *argv[]){
     // Initialize temporary buffers
     itmp.data = (float*)malloc(input_bytes);
     vtmp.data = (float*)malloc(velocity_bytes);
-    for (int i=0; i<(velocity_image.height*velocity_image.width*NUM_CHANNELS); i++){
-        if ((i %4 ) == 3){
-            vtmp.data[i] = 1.0;
-        }
-        else {
-            vtmp.data[i] = -1.0;
-        }
-    }
+    memcpy(vtmp.data, vp.data, velocity_bytes);
 #ifdef USE_CUDA
     // Set up streams
     for (int i = 0; i < NUM_STREAMS; ++i){
@@ -224,7 +229,7 @@ int main(int argc, char *argv[]){
         // Run advection on the color data
         advect_color_step(&d_image, &d_itmp, &d_vp, delta_t, image.x, image.y, image.z, vp.x, vp.y, vp.z);
 
-        // Copy memory back to the host asynchronously  (TODO: Validate that this doesn't corrupt things)
+        // Copy memory back to the host asynchronously 
         if (flags == 0){
             //cudaMemcpyAsync(image.data, d_image, input_bytes, cudaMemcpyDeviceToHost, i_streams[i % NUM_STREAMS]);
             cudaDeviceSynchronize();
